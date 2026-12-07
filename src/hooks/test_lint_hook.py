@@ -150,6 +150,30 @@ def test_post_tool_use_counts_lines_after_a_code_fence():
         warning = warn(edit(str(path), "You should stop."))
     assert "line 8, banned_modal: should" in warning, warning
 
+def test_post_tool_use_counts_lines_after_a_table():
+    with tempfile.TemporaryDirectory() as d:
+        path = pathlib.Path(d, "notes.md")
+        path.write_text("Run this.\n\n| Step | Tool |\n|---|---|\n| Build | make |\n\nYou should stop.\n", encoding="utf-8")
+        warning = warn(edit(str(path), "You should stop."))
+    assert "line 7, banned_modal: should" in warning, warning
+
+def test_post_tool_use_ignores_an_old_violation_below_a_table():
+    # The old violation is on line 10. A table above it must not move it onto line 7, which the edit wrote.
+    with tempfile.TemporaryDirectory() as d:
+        path = pathlib.Path(d, "notes.md")
+        path.write_text("Run this.\n\n| Step | Tool |\n|---|---|\n| Build | make |\n\nRun the tests.\n\n"
+                        "Wait for the result.\nYou should stop.\n", encoding="utf-8")
+        warning = warn(edit(str(path), "Run the tests."))
+    assert not warning, warning
+
+def test_post_tool_use_puts_a_long_list_item_on_its_own_line():
+    item = "- " + " ".join(["word"] * 30)
+    with tempfile.TemporaryDirectory() as d:
+        path = pathlib.Path(d, "notes.md")
+        path.write_text("Run this.\n\n" + item + "\n", encoding="utf-8")
+        warning = warn(edit(str(path), item))
+    assert "line 3, sentence_over_limit" in warning, warning
+
 def test_stop_flags_slop_reply_and_never_blocks():
     long = "Great question! " + "This is a robust sentence. " * 7 + "I hope this helps!"
     code, out, err = run({"hook_event_name": "Stop", "last_assistant_message": long})
