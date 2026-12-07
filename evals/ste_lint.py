@@ -66,12 +66,15 @@ LIMITS = {"procedural": 20, "descriptive": 25}
 
 
 def strip_code(text):
+    # Every pattern stays inside one line ([^\S\n] is white space but not a newline), apart from the
+    # fence, which puts its newlines back. So the result has the newlines of text, and a line number
+    # counted in it is a line number of text.
     text = re.sub(r"```.*?```", lambda m: " " + "\n" * m.group(0).count("\n"), text, flags=re.S)  # keep the newlines, so line numbers stay true
     text = re.sub(r"`[^`\n]+`", " CODESPAN ", text)  # one word per Rule 8.6
-    text = re.sub(r"^#+\s.*$", " ", text, flags=re.M)  # headings exempt (titles, 8.6)
+    text = re.sub(r"^#+[^\S\n].*$", " ", text, flags=re.M)  # headings exempt (titles, 8.6)
     text = re.sub(r"https?://\S+", " URL ", text)
-    text = re.sub(r"^\s*\|[\s:|-]+\|\s*$", " ", text, flags=re.M)  # table separator rows
-    text = re.sub(r"^\s*\|(.*)\|\s*$", lambda m: ". ".join(c.strip() for c in m.group(1).split("|") if c.strip()) + ". ", text, flags=re.M)  # each cell is its own unit, still linted
+    text = re.sub(r"^[^\S\n]*\|[ \t:|-]+\|[^\S\n]*$", " ", text, flags=re.M)  # table separator rows
+    text = re.sub(r"^[^\S\n]*\|(.*)\|[^\S\n]*$", lambda m: ". ".join(c.strip() for c in m.group(1).split("|") if c.strip()) + ". ", text, flags=re.M)  # each cell is its own unit, still linted
     return text
 
 
@@ -92,6 +95,7 @@ def lint_detail(text, text_type):
     with str.find(), which is safe here because sentences() never returns
     the same sentence text twice for two different source positions in a
     single lint pass (each split fragment keeps its surrounding words).
+    locate() handles the list items that sentences() rewrites.
     """
     body = strip_code(text)
     limit = LIMITS[text_type]
@@ -102,9 +106,19 @@ def lint_detail(text, text_type):
         hits.append({"category": category, "text": (snippet or m.group(0)).strip(), "line": line})
 
     def locate(sentence, search_from):
-        """The sentence's start offset in body, at or after search_from."""
-        start = body.find(sentence, search_from)
-        return start if start != -1 else search_from
+        """The sentence's start offset in body, at or after search_from.
+
+        sentences() rewrites a list item: it drops the marker and ends an item
+        that has no end mark with a full stop. Such a sentence is not in body
+        as written, so the search also tries its first line, and each of the
+        two without the last character.
+        """
+        first_line = sentence.split("\n", 1)[0]
+        for candidate in (sentence, sentence[:-1], first_line, first_line[:-1]):
+            start = body.find(candidate, search_from) if candidate else -1
+            if start != -1:
+                return start
+        return search_from
 
     def add_sentence(category, sentence, start):
         line = body.count("\n", 0, start) + 1

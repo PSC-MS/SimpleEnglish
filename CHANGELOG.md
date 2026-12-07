@@ -2,6 +2,16 @@
 
 Each entry names the version, the date, and the measured effect where one exists.
 
+## 2.1.7, 2026-12-07
+
+- Fixed (PSC-MS fork): the linter kept too few newlines around a table, so
+  every hit below a table had a line number that was too low. The PostToolUse
+  hook then reported an old violation as text that the edit wrote, or missed a
+  new one. The table and heading patterns now stay inside one line.
+- Fixed (PSC-MS fork): a sentence_over_limit or trailing_condition hit in a
+  list item now has the line of the item. It had the line of the sentence
+  before it.
+
 ## 2.1.6, 2026-11-23
 
 - Changed (PSC-MS fork): the PostToolUse hook sends its hits as a warning
