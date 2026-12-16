@@ -90,7 +90,10 @@ def strip_code(text):
 
 def sentences(text):
     # Append ". " to each item so items become their own sentence units instead of merging.
-    text = re.sub(r"^\s*([-*]|\d+\.)\s+(.*?)([.!?:])?\s*$", lambda m: m.group(2) + (m.group(3) or ".") + " ", text, flags=re.M)
+    # The pattern stays on one line. \s would also take the blank line above the item, so
+    # a label line such as "**Risk:** Low" and the item would sit on one line, and an "If"
+    # at the start of the item would count as a trailing condition.
+    text = re.sub(r"^[ \t]*([-*]|\d+\.)[ \t]+(.*?)([.!?:])?[ \t]*$", lambda m: m.group(2) + (m.group(3) or ".") + " ", text, flags=re.M)
     parts = re.split(r"(?<=[.!?:])\s+", text)
     return [p.strip() for p in parts if len(p.strip().split()) >= 2]
 
@@ -338,6 +341,9 @@ def self_test():
     cell = lint("| Column | Value |\n|---|---|\n| You should restart it | ok |\n", "descriptive")["violations"]
     assert cell["banned_modal"] == 1 and cell["sentence_over_limit"] == 0, cell
     assert sentences("- Loosen the bolts.\n- Then go on") == ["Loosen the bolts.", "Then go on."]
+    # A label line with no full stop, a blank line, then an item that starts with "If".
+    label_item = "**Blast Radius:** Portal\n\n- If the call fails, the console shows the error.\n"
+    assert lint(label_item, "descriptive")["violations"]["trailing_condition"] == 0, lint(label_item, "descriptive")
     assert "visible_total" in reader_check("Yes.") and "violations_total" in lint("Yes.", "descriptive")
     # Table rows and list items must not produce false sentence_over_limit hits.
     assert lint(TABLE_FIXTURE, "descriptive")["violations"]["sentence_over_limit"] == 0, \
