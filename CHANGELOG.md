@@ -2,6 +2,14 @@
 
 Each entry names the version, the date, and the measured effect where one exists.
 
+## 2.1.8, 2026-12-16
+
+- Fixed (PSC-MS fork): the synonym_rotation rule for check, verify, confirm,
+  validate and ensure matched any word that began with one of them. So
+  "checkout", "checkpoint" and "verifier" counted as a second verb. The rule
+  now matches the verb forms only. The 30 markdown files of this repository
+  give the same count as in 2.1.7.
+
 ## 2.1.7, 2026-12-07
 
 - Fixed (PSC-MS fork): the linter kept too few newlines around a table, so
