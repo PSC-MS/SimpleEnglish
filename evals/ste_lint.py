@@ -59,7 +59,17 @@ SLOP = slop_pattern()
 TRAILING_COND = re.compile(r"\s(if|when)\s", re.I)
 DASH = re.compile(r"—|(?<!\d)–(?!\d)|(?<= )--(?= )|(?<=[^\s\d]{2}) - (?=[^\s\d]{2})")
 ROTATION_SETS = [
-    ("check-verify", re.compile(r"\b(check|verify|confirm|validate|ensure)\w*\b", re.I)),
+    # Verb forms only. A bare \w* suffix also matched compounds and nouns that
+    # are not the verb, such as checkout, checkpoint and verifier. Group 1 is
+    # the stem that the rotation check compares. Each lookbehind gives the
+    # endings of one stem.
+    ("check-verify", re.compile(
+        r"\b(check|verif|confirm|validat|ensur)(?:"
+        r"(?<=check)(?:s|ed|ing)?"
+        r"|(?<=verif)(?:y|ies|ied|ying)"
+        r"|(?<=confirm)(?:s|ed|ing)?"
+        r"|(?<=validat)(?:e|es|ed|ing)"
+        r"|(?<=ensur)(?:e|es|ed|ing))\b", re.I)),
     ("config-settings", re.compile(r"\b(config|configuration|settings)\b", re.I)),
 ]
 LIMITS = {"procedural": 20, "descriptive": 25}
@@ -316,6 +326,9 @@ def self_test():
     assert clean["violations_total"] == 0, clean
     assert lint("We delve into the landscape.", "descriptive")["violations"]["slop_word"] == 2
     assert dashes["violations"]["em_dash"] == 3, dashes
+    compounds = "Confirm the change. Delete the checkout. Read the checkpoint and the verifier."
+    assert lint(compounds, "descriptive")["violations"]["synonym_rotation"] == 0
+    assert lint("Confirm the change. Then it is checked.", "descriptive")["violations"]["synonym_rotation"] == 1
     r = reader_check(REPLY_FIXTURE)["counts"]
     assert (r["sentences"], r["em_dash"], r["bold_spans"], r["headers"], r["bullets"]) == (5, 1, 1, 1, 2), r
     assert reader_check("Yes. It is bad because lag grows. Scale now.")["visible_total"] == 0
