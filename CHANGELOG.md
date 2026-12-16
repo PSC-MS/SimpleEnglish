@@ -2,6 +2,15 @@
 
 Each entry names the version, the date, and the measured effect where one exists.
 
+## 2.1.9, 2026-12-16
+
+- Fixed (PSC-MS fork): the list-item pattern in `sentences()` began with
+  `^\s*`, so it also took the blank line above a list item. A label line with
+  no full stop, such as "**Blast Radius:** Portal", then sat on one line with
+  the item. So an item that began with "If" counted as a trailing condition.
+  The pattern now stays on one line. The published numbers and the counts for
+  the markdown files of this repository are the same as in 2.1.8.
+
 ## 2.1.8, 2026-12-16
 
 - Fixed (PSC-MS fork): the synonym_rotation rule for check, verify, confirm,
