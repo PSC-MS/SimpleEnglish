@@ -475,7 +475,7 @@ def write_benchmark_report(results, models, results_directory):
             "## Caveats",
             "",
             "- The regex linter undercounts some violations and reports some false positives.",
-            "  For example, it treats descriptive sentences with a non-leading `when` clause as trailing conditions.",
+            "  For example, it finds a trailing condition only in a sentence that opens with a verb from a fixed list.",
             "- One generation per cell does not measure model variance.",
             "- Provider output-token counts can include hidden reasoning tokens.",
             "  The table reports final-text word counts instead.",
