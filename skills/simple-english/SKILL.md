@@ -16,7 +16,7 @@ description: |
 license: MIT
 compatibility: claude-code cursor codex gemini-cli opencode
 metadata:
-  version: "2.1.9"
+  version: "2.1.10"
   standard: ASD-STE100 Issue 9 (2025-01-15)
 ---
 

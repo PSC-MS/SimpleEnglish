@@ -57,6 +57,22 @@ SLOP = slop_pattern()
 # prefix pattern, whose backtracking was quadratic on long sentences
 # (a punctuation-free 8,000-word input took ~7s; now sub-millisecond).
 TRAILING_COND = re.compile(r"\s(if|when)\s", re.I)
+# Rule 5.4 puts the condition before a command. A statement such as "The alert
+# closes when the change merges" is correct. A sentence counts as a command when
+# it opens with one of these base verbs, after an optional lead-in. A verb that
+# is not in the list is a miss, not a false hit. A verb directly before "if" or
+# "when" takes the clause as its object ("Check if the file exists"), so that
+# clause is not a condition.
+COMMAND = re.compile(
+    r"^\W*(?:(?:then|next|also|first|finally|otherwise|please|always|never|do\s+not|don't)\b,?\s+)*"
+    r"(?:add|apply|ask|avoid|build|call|cancel|capture|catch|change|check|choose|clean|clear|click|close|"
+    r"commit|compare|configure|confirm|connect|contact|copy|correct|count|create|decide|decrease|delete|"
+    r"deploy|disable|disconnect|dispatch|do|download|drop|edit|enable|ensure|enter|export|find|fix|give|"
+    r"go|hold|import|increase|install|keep|leave|load|lock|look|lower|make|mark|measure|merge|mount|move|"
+    r"omit|open|paste|patch|pause|press|pull|push|put|raise|read|rebuild|reload|remove|rename|repeat|"
+    r"replace|report|rerun|reset|restart|restate|restore|resume|retry|return|reuse|revert|roll|rotate|"
+    r"run|save|say|scale|search|select|send|set|show|skip|start|stop|switch|take|tell|test|try|turn|type|"
+    r"uninstall|unmount|update|upgrade|upload|use|validate|verify|wait|write)(?=\s)(?!\s+(?:if|when)\b)", re.I)
 DASH = re.compile(r"—|(?<!\d)–(?!\d)|(?<= )--(?= )|(?<=[^\s\d]{2}) - (?=[^\s\d]{2})")
 ROTATION_SETS = [
     # Verb forms only. A bare \w* suffix also matched compounds and nouns that
@@ -96,6 +112,18 @@ def sentences(text):
     text = re.sub(r"^[ \t]*([-*]|\d+\.)[ \t]+(.*?)([.!?:])?[ \t]*$", lambda m: m.group(2) + (m.group(3) or ".") + " ", text, flags=re.M)
     parts = re.split(r"(?<=[.!?:])\s+", text)
     return [p.strip() for p in parts if len(p.strip().split()) >= 2]
+
+
+def trailing_condition(sentence):
+    """True for a command that has its first "if" or "when" after the command."""
+    m = TRAILING_COND.search(sentence)
+    if not m or not COMMAND.match(sentence):
+        return False
+    # The white space before "if" can be a newline (a wrapped sentence), but
+    # the 4-char prefix must sit on the same line as that white space. A
+    # heading, a blank line, then "If ..." is condition-first, not trailing.
+    line_start = sentence.rfind("\n", 0, m.start()) + 1
+    return m.start() - line_start >= 4
 
 
 def lint_detail(text, text_type):
@@ -144,11 +172,8 @@ def lint_detail(text, text_type):
         n = len(s.split())
         if n > limit:
             add_sentence("sentence_over_limit", s, pos)
-        m = TRAILING_COND.search(s)
-        if m:
-            line_start = s.rfind("\n", 0, m.start()) + 1
-            if m.start() - line_start >= 4 and not re.match(r"^(if|when)\b", s, re.I):
-                add_sentence("trailing_condition", s, pos)
+        if trailing_condition(s):
+            add_sentence("trailing_condition", s, pos)
         pos += max(len(s), 1)
 
     for m in CONTRACTION.finditer(body):
@@ -193,17 +218,7 @@ def lint(text, text_type):
     counts["em_dash"] = len(DASH.findall(body))
     counts["latin_abbrev"] = len(LATIN.findall(body))
     counts["slop_word"] = len(SLOP.findall(body))
-    def trailing_cond(s):
-        m = TRAILING_COND.search(s)
-        if not m:
-            return False
-        # The whitespace before "if" may be a newline (a wrapped sentence), but
-        # the 4-char prefix must sit on the same line as that whitespace. A
-        # heading, a blank line, then "If ..." is condition-first, not trailing.
-        line_start = s.rfind("\n", 0, m.start()) + 1
-        return m.start() - line_start >= 4 and not re.match(r"^(if|when)\b", s, re.I)
-
-    counts["trailing_condition"] = sum(1 for s in sents if trailing_cond(s))
+    counts["trailing_condition"] = sum(1 for s in sents if trailing_condition(s))
     rotation = 0
     for _, rx in ROTATION_SETS:
         stems = {m.group(1).lower().rstrip("s") for m in rx.finditer(body)}
@@ -344,6 +359,20 @@ def self_test():
     # A label line with no full stop, a blank line, then an item that starts with "If".
     label_item = "**Blast Radius:** Portal\n\n- If the call fails, the console shows the error.\n"
     assert lint(label_item, "descriptive")["violations"]["trailing_condition"] == 0, lint(label_item, "descriptive")
+    # Only a command can have a trailing condition. Both lint() and lint_detail() use the same rule.
+    for text, hits in (
+        ("Restart the pod if the check fails.", 1),
+        ("Then stop the server when the job ends.", 1),
+        ("Do not deploy if CI fails.", 1),
+        ("- **Restart the pod** if it stops.\n", 1),
+        ("If the check fails, restart the pod.", 0),
+        ("The alert closes when the change merges.", 0),
+        ("Checkouts fail when the disk is full.", 0),
+        ("Check if the file exists.", 0),
+    ):
+        assert lint(text, "descriptive")["violations"]["trailing_condition"] == hits, text
+        found = [h for h in lint_detail(text, "descriptive") if h["category"] == "trailing_condition"]
+        assert len(found) == hits, text
     assert "visible_total" in reader_check("Yes.") and "violations_total" in lint("Yes.", "descriptive")
     # Table rows and list items must not produce false sentence_over_limit hits.
     assert lint(TABLE_FIXTURE, "descriptive")["violations"]["sentence_over_limit"] == 0, \

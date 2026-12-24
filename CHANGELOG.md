@@ -2,6 +2,18 @@
 
 Each entry names the version, the date, and the measured effect where one exists.
 
+## 2.1.10, 2026-12-24
+
+- Fixed (PSC-MS fork): the trailing_condition rule counted every sentence with
+  an "if" or "when" after its start. Rule 5.4 covers commands only, so a
+  statement such as "The alert closes when the change merges" was a false hit.
+  The rule now counts a sentence only if it opens with a command verb from a
+  fixed list. A command with a verb outside the list is not counted.
+- Changed (PSC-MS fork): the README document table has the new scores for the
+  same raw files: 1.3.0 goes from 2.11 to 1.98, and 2.0.0 from 1.70 to 1.57.
+  The rows for no skill and 2.0.1 do not change. The results files under
+  `evals/results/` keep the scores of the linter that made them.
+
 ## 2.1.9, 2026-12-16
 
 - Fixed (PSC-MS fork): the list-item pattern in `sentences()` began with
