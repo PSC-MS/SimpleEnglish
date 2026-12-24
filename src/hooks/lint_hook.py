@@ -13,9 +13,11 @@ skipped. The writing rules do not govern it, and a summary of its
 violations only spends tokens. Set SIMPLE_ENGLISH_LINT_EXCLUDE to skip more
 paths.
 
-Stop: read `last_assistant_message`, check the reply register (no bold and
-no em-dashes), and return a systemMessage only when the reply
-breaks it. Always exit 0, so the session never loops.
+Stop: read `last_assistant_message`, check the reply register (no em-dashes,
+slop words, filler openers or filler closers), and return a systemMessage only
+when the reply breaks it. Bold is not checked: a reply can use it for key
+words, and a count cannot tell key words from decoration. Always exit 0, so
+the session never loops.
 """
 import fnmatch
 import json
@@ -146,10 +148,9 @@ def stop(event):
     problems = []
     lint = load_linter()
     if lint is not None:
-        c = lint.reader_check(reply)["counts"]
-        for key, label in (("em_dash", "em-dash"), ("bold_spans", "bold span")):
-            if c[key]:
-                problems.append(f"{c[key]} {label}(s)")
+        em_dashes = lint.reader_check(reply)["counts"]["em_dash"]
+        if em_dashes:
+            problems.append(f"{em_dashes} em-dash(s)")
         slop = lint.lint(strip_code(reply), "descriptive")["violations"].get("slop_word", 0)
         if slop:
             problems.append(f"{slop} slop word(s)")

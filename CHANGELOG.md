@@ -2,6 +2,22 @@
 
 Each entry names the version, the date, and the measured effect where one exists.
 
+## 2.1.11, 2026-12-24
+
+- Changed (PSC-MS fork): the reply rule on bold. A reply can now use bold for
+  the few words that the reader must not miss. Before, all bold was banned.
+  The document rule does not change: no bold lead-ins, no bold as emphasis.
+- Changed (PSC-MS fork): the Stop hook no longer reports bold. A count cannot
+  tell key words from decoration. The hook still reports em-dashes, slop
+  words, openers, and closers.
+- Known gap: `reader_check` in `evals/ste_lint.py` still counts bold in
+  `visible_total`, so the reply benchmark scores bold on key words as a
+  defect. The published README reply figures do not change.
+- Tested: one run of `evals/run_reply_bench.py` on `claude-opus-5-6` at low
+  effort, 8 replies for each condition. The replies held 58 bold spans with no
+  skill, 0 with the old rule, and 15 with the new rule. The run files are not
+  committed.
+
 ## 2.1.10, 2026-12-24
 
 - Fixed (PSC-MS fork): the trailing_condition rule counted every sentence with
