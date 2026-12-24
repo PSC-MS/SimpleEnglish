@@ -187,6 +187,15 @@ def test_stop_does_not_count_sentences():
     code, out, err = run({"hook_event_name": "Stop", "last_assistant_message": reply})
     assert code == 0 and out.strip() == "", (code, out)
 
+def test_stop_reports_em_dashes_but_not_bold():
+    """A reply can use bold for key words since 2.1.11."""
+    reply = "The build failed. **Do not restart the host.**"
+    code, out, err = run({"hook_event_name": "Stop", "last_assistant_message": reply})
+    assert code == 0 and out.strip() == "", (code, out)
+    code, out, err = run({"hook_event_name": "Stop", "last_assistant_message": reply + " The disk is full \u2014 free 2 GB."})
+    msg = json.loads(out)["systemMessage"]
+    assert code == 0 and "1 em-dash" in msg and "bold" not in msg, msg
+
 def test_stop_is_silent_on_a_good_reply():
     code, out, err = run({"hook_event_name": "Stop", "last_assistant_message": "The build failed because the disk was full. Free 2 GB and run it again."})
     assert code == 0 and out.strip() == "", (code, out)
